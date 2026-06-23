@@ -1,0 +1,69 @@
+Here is the high-level design of your MLOps system.
+
+The System Architecture
+Think of this not as a single application, but as a coordination platform.
+
+The Flow of Data & Logic
+The Trigger (Airflow): The Airflow DAG acts as the "Scheduler." It checks for new data or a "Drift Alert" (a flag indicating the model is underperforming).
+
+The Environment (Docker): Airflow triggers a Kubernetes Pod or Docker container. This ensures that the code runs in an environment identical to the one where it was built.
+
+The Training & Logging (MLflow): Inside the container, the training script runs. It pulls data, trains the model, and sends the results (metrics, artifacts, hyperparameters) to the MLflow Tracking Server.
+
+The Registry (MLflow Model Registry): Once the training is done, the script registers the new model in the MLflow Model Registry, tagging it as Staging.
+
+The Gatekeeper (GitLab CI/CD): A webhook triggers a GitLab Pipeline.
+
+Validation Stage: The pipeline runs automated tests (e.g., "Is the accuracy of the new model > 85%?" or "Is there drift in the new input data?").
+
+Deployment Stage: If tests pass, the pipeline tags the image as Production and pushes the model into the serving environment.
+
+Phase 1: Infrastructure Foundations
+We will start by building the "Engine Room." You cannot build a pipeline if you don't have the tools running.
+
+Your Goal for Phase 1: Set up a local development environment where Airflow and MLflow can talk to each other. We will use docker-compose to achieve this.
+
+Step 1: Initialize your Repository
+Create a folder named mlops-project. Inside, create this structure:
+
+Plaintext
+mlops-project/
+├── docker-compose.yml    # Orchestrates the services
+├── dags/                 # Where your Airflow workflows will live
+├── src/                  # Your training and processing scripts
+├── requirements.txt      # Python dependencies
+└── README.md             # Your documentation
+Step 2: The docker-compose.yml (The Foundation)
+Create a docker-compose.yml file. This tells Docker to start two services: an MLflow server and an Airflow instance.
+
+Note: In an interview, you can say: "I used docker-compose to containerize my local environment, ensuring that the tracking server and orchestrator were isolated from my host OS."
+
+YAML
+version: '3.8'
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest
+    command: mlflow server --backend-store-uri /mlruns --default-artifact-root /mlruns --host 0.0.0.0
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+      
+  airflow:
+    image: apache/airflow:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+    # (Note: In a real setup, you'd add Postgres/Redis here, but keep it minimal for now)
+Step 3: Test the Setup
+Run docker-compose up -d in your terminal.
+
+Go to localhost:5000 to see your MLflow UI.
+
+Go to localhost:8080 to see your Airflow UI.
+
+Your Task:
+Get this docker-compose file running on your machine. Ensure both the Airflow UI and MLflow UI load in your browser.
+
+Do not proceed to the next phase until you have successfully run these containers and verified they are accessible. Once you have verified that, reply with "Phase 1 Complete," and I will provide the instructions for Phase 2: Building the Training Pipeline (The "Code" integration).

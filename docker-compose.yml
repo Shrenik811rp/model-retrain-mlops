@@ -1,0 +1,40 @@
+networks:
+  mlops_network:
+    driver: bridge
+
+services:
+  # MLflow Tracking Server
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest
+    container_name: mlflow-server
+    restart: always
+    ports:
+      - "5000:5000"
+    networks:
+      - mlops_network
+    environment:
+      - MLFLOW_ALLOW_FILE_STORE=true
+      - MLFLOW_SERVER_HOST=0.0.0.0  # <--- FIX: This resolves the 403 Invalid Host header error
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri /mlflow/mlruns
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+
+  # Airflow Server
+  airflow-server:
+    image: ml-retrain-airflow
+    container_name: airflow-server
+    restart: always
+    networks:
+      - mlops_network
+    ports:
+      - "8080:8080"
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+    entrypoint: ["/bin/bash", "/opt/airflow/entrypoint.sh"]
+    volumes:
+      - .:/opt/airflow
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Ensures your container can reach local services if needed
+    depends_on:
+      - mlflow
