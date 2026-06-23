@@ -26,4 +26,5 @@ pytest:
   stage: test
   script:
     - pip install -r requirements.txt
+    - export PYTHONPATH=$PYTHONPATH:.
     - pytest tests/
